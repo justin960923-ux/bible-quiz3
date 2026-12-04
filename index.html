@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>經文極速默背大師 - Bible Verse Rapid Recall Master</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: #f6f7f9;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .fade-slide-in {
+            animation: fadeSlideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes fadeSlideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* 隱藏橫向捲軸但保留滑動功能 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col selection:bg-indigo-600 selection:text-white">
+
+    <!-- 頂部瀏覽器保存提醒橫幅 -->
+    <div id="browser-tip-banner" class="bg-amber-50 border-b border-amber-200/80 text-amber-900 text-xs px-4 py-2">
+        <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-circle-info text-amber-500 shrink-0"></i>
+                <span>若從 <strong>LINE</strong> 點開此網頁，建議點選單改用 <strong>Chrome 或 Safari</strong> 開啟，錯題進度才會永久保存喔！</span>
+            </div>
+            <button onclick="dismissTipBanner()" class="text-amber-700 hover:text-amber-950 p-1 shrink-0" aria-label="關閉提醒">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-40">
+        <div class="max-w-3xl mx-auto px-4 h-15 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-2.5">
+                <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white text-base shadow-inner">
+                    <i class="fa-solid fa-bolt"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-base sm:text-lg tracking-tight leading-none">經文極速默背大師</h1>
+                    <p class="text-[11px] text-indigo-300 mt-0.5">免打字快速記憶 • 智慧間隔抽考</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2">
+                <button onclick="openVerseListModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-bold text-slate-100 transition flex items-center space-x-1.5 border border-slate-700">
+                    <i class="fa-solid fa-list-check text-emerald-400"></i>
+                    <span>查看全部經文表</span>
+                </button>
+                <button onclick="openResetModal()" title="重置紀錄" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white text-xs sm:text-sm font-bold transition border border-slate-700 flex items-center space-x-1">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    <span class="hidden sm:inline">重置紀錄</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast 提示訊息 -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 transform -translate-y-6 opacity-0 transition-all duration-200 bg-slate-900/95 text-white px-4 py-2.5 rounded-full shadow-xl flex items-center space-x-2 text-xs sm:text-sm font-bold pointer-events-none">
+        <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toast-text">提示訊息</span>
+    </div>
+
+    <!-- 主內容區 -->
+    <main class="flex-grow max-w-3xl w-full mx-auto px-4 py-4 sm:py-6 flex flex-col space-y-4">
+
+        <!-- 1. 頂部數據統計列 -->
+        <section class="grid grid-cols-3 gap-2.5 sm:gap-4">
+            <div class="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200/80 shadow-sm text-center">
+                <span class="text-[11px] font-bold text-slate-400 block">已熟練進度</span>
+                <span id="stat-mastered" class="text-lg sm:text-2xl font-black text-emerald-600 mt-0.5 block">0 / 50</span>
+            </div>
+            <div class="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200/80 shadow-sm text-center">
+                <span class="text-[11px] font-bold text-slate-400 block">需加強錯題</span>
+                <span id="stat-weak" class="text-lg sm:text-2xl font-black text-rose-600 mt-0.5 block">0 句</span>
+            </div>
+            <div class="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200/80 shadow-sm text-center">
+                <span class="text-[11px] font-bold text-slate-400 block">本次已複習</span>
+                <span id="stat-session" class="text-lg sm:text-2xl font-black text-indigo-600 mt-0.5 block">0 題</span>
+            </div>
+        </section>
+
+        <!-- 2. 週次篩選 & 出題模式切換 -->
+        <section class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-sm space-y-3">
+            <!-- 週次膠囊按鈕列 -->
+            <div class="flex items-center space-x-1.5 overflow-x-auto no-scrollbar pb-1" id="week-pills">
+                <!-- 由 JS 動態生成 W1-W10 膠囊按鈕 -->
+            </div>
+
+            <!-- 模式切換 Tabs -->
+            <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                <button id="mode-random" onclick="setStudyMode('random')" class="py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition bg-white text-indigo-700 shadow-sm">
+                    <i class="fa-solid fa-shuffle mr-1"></i>全部隨機抽考
+                </button>
+                <button id="mode-weak" onclick="setStudyMode('weak')" class="py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">
+                    <i class="fa-solid fa-fire text-rose-500 mr-1"></i>只練不熟錯題
+                </button>
+                <button id="mode-seq" onclick="setStudyMode('sequential')" class="py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">
+                    <i class="fa-solid fa-arrow-down-1-9 mr-1"></i>順序逐題瀏覽
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. 核心默背閃卡 (無打字輸入框，專注極速回憶與自評) -->
+        <section id="flashcard" class="flex-grow bg-white rounded-3xl p-5 sm:p-8 border border-slate-200 shadow-sm flex flex-col justify-between min-h-[380px] sm:min-h-[420px] relative overflow-hidden">
+            
+            <!-- 卡片頂部資訊：週次、編號、當前熟練狀態 -->
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center space-x-2">
+                    <span id="card-week" class="px-3 py-1 rounded-xl text-xs font-black bg-indigo-600 text-white tracking-wider">W1</span>
+                    <span id="card-number" class="px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 text-slate-600">#01</span>
+                </div>
+                <span id="card-status-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500">
+                    未練習
+                </span>
+            </div>
+
+            <!-- 卡片中央主視覺：經文出處 & 揭示後的經文內容 -->
+            <div class="my-auto py-6 text-center space-y-5">
+                <div>
+                    <p class="text-xs font-bold text-slate-400 tracking-widest uppercase mb-2">請在心中默背此處經文</p>
+                    <h2 id="card-reference" class="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
+                        羅馬書 5:8
+                    </h2>
+                </div>
+
+                <!-- 偷看提示區（作答前可選） -->
+                <div id="peek-container" class="pt-1">
+                    <button id="btn-peek" onclick="peekVerse()" class="inline-flex items-center space-x-1.5 px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition active:scale-95">
+                        <i class="fa-regular fa-eye"></i>
+                        <span>先偷看經文提示</span>
+                    </button>
+                </div>
+
+                <!-- 經文內容揭示區（按下「不會」或「我會」後，或按偷看時顯示） -->
+                <div id="verse-reveal-box" class="hidden text-left bg-slate-50 border border-slate-200/90 rounded-2xl p-4 sm:p-6 space-y-3 fade-slide-in">
+                    <div id="record-feedback-banner" class="hidden px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center space-x-2">
+                        <!-- 動態顯示紀錄回饋 -->
+                    </div>
+                    <p id="card-verse-text" class="text-lg sm:text-2xl font-bold text-slate-800 leading-relaxed tracking-wide">
+                        惟有基督在我們還作罪人的時候為我們死、神的愛就在此向我們顯明了。
+                    </p>
+                </div>
+            </div>
+
+            <!-- 卡片底部操作區（大按鈕設計，單手拇指輕鬆點擊） -->
+            <div class="pt-2">
+                <!-- 狀態 A：作答自評按鈕（「不會」 vs 「我會」） -->
+                <div id="eval-buttons" class="grid grid-cols-2 gap-3 sm:gap-4">
+                    <button onclick="recordResponse(false)" class="w-full py-4 sm:py-5 px-4 rounded-2xl bg-rose-50 hover:bg-rose-100 active:scale-[0.98] border-2 border-rose-200 text-rose-700 font-black text-base sm:text-lg transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 shadow-sm">
+                        <i class="fa-solid fa-xmark text-xl"></i>
+                        <span>不會 / 還不熟</span>
+                    </button>
+                    <button onclick="recordResponse(true)" class="w-full py-4 sm:py-5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-black text-base sm:text-lg transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 shadow-lg shadow-emerald-600/25">
+                        <i class="fa-solid fa-check text-xl"></i>
+                        <span>我會 / 已背熟</span>
+                    </button>
+                </div>
+
+                <!-- 狀態 B：對完答案後的「下一題」按鈕 -->
+                <div id="next-button-container" class="hidden space-y-2 fade-slide-in">
+                    <button onclick="loadNextQuestion()" class="w-full py-4 sm:py-5 px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-black text-lg sm:text-xl transition flex items-center justify-center space-x-2 shadow-lg shadow-indigo-600/25">
+                        <span>下一題</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                    <p class="hidden sm:block text-center text-[11px] text-slate-400">
+                        電腦版快捷鍵：按 <kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-slate-600">空白鍵</kbd> 或 <kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-slate-600">Enter</kbd> 直接切換下一題
+                    </p>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- 全部 50 句經文總表 Modal -->
+    <div id="verse-list-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col fade-slide-in">
+            <div class="flex items-center justify-between pb-3.5 border-b border-slate-100">
+                <div>
+                    <h3 class="font-black text-lg text-slate-900">50 句經文默背熟練總表</h3>
+                    <p class="text-xs text-slate-500">點擊右側狀態標籤可直接切換「已熟練 / 需加強」，或點經文直接練習</p>
+                </div>
+                <button onclick="closeVerseListModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- 總表篩選列 -->
+            <div class="flex items-center gap-2 py-3 border-b border-slate-100 text-xs">
+                <button onclick="renderVerseList('all')" id="list-filter-all" class="px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-white">全部 (50)</button>
+                <button onclick="renderVerseList('weak')" id="list-filter-weak" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">需加強錯題</button>
+                <button onclick="renderVerseList('mastered')" id="list-filter-mastered" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">已熟練</button>
+            </div>
+
+            <div id="verse-list-body" class="overflow-y-auto py-3 space-y-2.5 pr-1 flex-grow">
+                <!-- 動態產生 50 句經文卡片 -->
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex justify-end">
+                <button onclick="closeVerseListModal()" class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-5 py-2.5 rounded-xl text-sm transition">
+                    返回默背
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 重置確認 Modal -->
+    <div id="reset-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center space-y-4 fade-slide-in">
+            <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl mx-auto">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div>
+                <h3 class="font-extrabold text-lg text-slate-900">確定要重置所有默背紀錄嗎？</h3>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">這將會清空目前 50 句經文的「已熟練」與「需加強」標記，並重新開始計算。</p>
+            </div>
+            <div class="grid grid-cols-2 gap-3 pt-2">
+                <button onclick="closeResetModal()" class="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">
+                    取消
+                </button>
+                <button onclick="confirmReset()" class="py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm transition">
+                    確定清空
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 頁尾 -->
+    <footer class="mt-auto py-4 text-center text-[11px] text-slate-400">
+        <p>經文極速默背大師 (Bible Verse Rapid Recall Master) • 專為高效背誦與比賽衝刺打造</p>
+    </footer>
+
+    <script>
+        // ================= 1. 完整 50 句經文資料 (W1 - W10 和合本) =================
+        const VERSES = [
+            // W1
+            { id: 1, week: 1, ref: "羅馬書 5:8", text: "惟有基督在我們還作罪人的時候為我們死、神的愛就在此向我們顯明了。" },
+            { id: 2, week: 1, ref: "以弗所書 2:8-9", text: "你們得救是本乎恩、也因着信、這並不是出於自己、乃是神所賜的．也不是出於行為、免得有人自誇。" },
+            { id: 3, week: 1, ref: "詩篇 27:1", text: "耶和華是我的亮光、是我的拯救．我還怕誰呢．耶和華是我性命的保障、我還懼誰呢。" },
+            { id: 4, week: 1, ref: "詩篇 37:5", text: "當將你的事交託耶和華、並倚靠他、他就必成全。" },
+            { id: 5, week: 1, ref: "箴言 16:3", text: "你所作的、要交託耶和華、你所謀的、就必成立。" },
+            // W2
+            { id: 6, week: 2, ref: "詩篇 46:10", text: "你們要休息、要知道我是神．我必在外邦中被尊崇、在遍地上也被尊崇。" },
+            { id: 7, week: 2, ref: "詩篇 56:4", text: "我倚靠神、我要讚美他的話．我倚靠神、必不懼怕．血氣之輩能把我怎麼樣呢。" },
+            { id: 8, week: 2, ref: "詩篇 1:2", text: "惟喜愛耶和華的律法、晝夜思想、這人便為有福。" },
+            { id: 9, week: 2, ref: "詩篇 37:3-4", text: "你當倚靠耶和華而行善、住在地上、以他的信實為糧．又要以耶和華為樂．他就將你心裏所求的賜給你。" },
+            { id: 10, week: 2, ref: "詩篇 34:8", text: "你們要嘗嘗主恩的滋味、便知道他是美善．投靠他的人有福了。" },
+            // W3
+            { id: 11, week: 3, ref: "詩篇 46:1", text: "神是我們的避難所、是我們的力量、是我們在患難中隨時的幫助。" },
+            { id: 12, week: 3, ref: "詩篇 51:10", text: "神阿、求你為我造清潔的心、使我裏面重新有正直的靈。" },
+            { id: 13, week: 3, ref: "使徒行傳 4:12", text: "除他以外、別無拯救．因為在天下人間、沒有賜下別的名、我們可以靠着得救。" },
+            { id: 14, week: 3, ref: "馬太福音 5:16", text: "你們的光也當這樣照在人前、叫他們看見你們的好行為、便將榮耀歸給你們在天上的父。" },
+            { id: 15, week: 3, ref: "馬太福音 6:33", text: "你們要先求他的國、和他的義．這些東西都要加給你們了。" },
+            // W4
+            { id: 16, week: 4, ref: "路加福音 1:37", text: "因為出於神的話、沒有一句不帶能力的。" },
+            { id: 17, week: 4, ref: "路加福音 6:31", text: "你們願意人怎樣待你們、你們也要怎樣待人。" },
+            { id: 18, week: 4, ref: "約翰福音 8:12", text: "耶穌又對眾人說、我是世界的光．跟從我的、就不在黑暗裏走、必要得着生命的光。" },
+            { id: 19, week: 4, ref: "約翰福音 8:32", text: "你們必曉得真理、真理必叫你們得以自由。" },
+            { id: 20, week: 4, ref: "約翰福音 13:34", text: "我賜給你們一條新命令、乃是叫你們彼此相愛．我怎樣愛你們、你們也要怎樣相愛。" },
+            // W5
+            { id: 21, week: 5, ref: "約翰福音 14:6", text: "耶穌說、我就是道路、真理、生命．若不藉着我、沒有人能到父那裏去。" },
+            { id: 22, week: 5, ref: "約翰福音 14:27", text: "我留下平安給你們、我將我的平安賜給你們．我所賜的、不像世人所賜的．你們心裏不要憂愁、也不要膽怯。" },
+            { id: 23, week: 5, ref: "哥林多後書 4:8", text: "我們四面受敵、卻不被困住．心裏作難、卻不至失望．" },
+            { id: 24, week: 5, ref: "哥林多後書 4:9", text: "遭逼迫、卻不被丟棄．打倒了、卻不至死亡．" },
+            { id: 25, week: 5, ref: "腓立比書 1:6", text: "我深信那在你們心裏動了善工的、必成全這工、直到耶穌基督的日子．" },
+            // W6
+            { id: 26, week: 6, ref: "加拉太書 2:20上", text: "我已經與基督同釘十字架．現在活着的、不再是我、乃是基督在我裏面活着．" },
+            { id: 27, week: 6, ref: "加拉太書 2:20下", text: "並且我如今在肉身活着、是因信神的兒子而活、他是愛我、為我捨己。" },
+            { id: 28, week: 6, ref: "提摩太後書 3:16", text: "聖經都是神所默示的、於教訓、督責、使人歸正、教導人學義、都是有益的．" },
+            { id: 29, week: 6, ref: "希伯來書 13:8", text: "耶穌基督、昨日今日一直到永遠是一樣的。" },
+            { id: 30, week: 6, ref: "腓立比書 4:19", text: "我的神必照他榮耀的豐富、在基督耶穌裏、使你們一切所需用的都充足。" },
+            // W7
+            { id: 31, week: 7, ref: "啟示錄 21:4", text: "神要擦去他們一切的眼淚．不再有死亡、也不再有悲哀、哭號、疼痛、因為以前的事都過去了。" },
+            { id: 32, week: 7, ref: "耶利米書 33:3", text: "你求告我、我就應允你、並將你所不知道、又大又難的事、指示你。" },
+            { id: 33, week: 7, ref: "詩篇 127:3", text: "兒女是耶和華所賜的產業．所懷的胎、是他所給的賞賜。" },
+            { id: 34, week: 7, ref: "以賽亞書 43:2", text: "你從水中經過、我必與你同在．你趟過江河、水必不漫過你．你從火中行過、必不被燒、火焰也不着在你身上。" },
+            { id: 35, week: 7, ref: "詩篇 119:11", text: "我將你的話藏在心裏、免得我得罪你。" },
+            // W8
+            { id: 36, week: 8, ref: "創世記 50:20", text: "從前你們的意思是要害我、但神的意思原是好的、要保全許多人的性命、成就今日的光景．" },
+            { id: 37, week: 8, ref: "出埃及記 14:14", text: "耶和華必為你們爭戰、你們只管靜默、不要作聲。" },
+            { id: 38, week: 8, ref: "以賽亞書 6:8", text: "我又聽見主的聲音說、我可以差遣誰呢、誰肯為我們去呢．我說、我在這裏、請差遣我。" },
+            { id: 39, week: 8, ref: "民數記 6:24-26", text: "願耶和華賜福給你、保護你。願耶和華使他的臉光照你、賜恩給你。願耶和華向你仰臉、賜你平安。" },
+            { id: 40, week: 8, ref: "約書亞記 24:15", text: "至於我、和我家、我們必定事奉耶和華。" },
+            // W9
+            { id: 41, week: 9, ref: "尼希米記 8:10", text: "你們不要憂愁、因靠耶和華而得的喜樂是你們的力量。" },
+            { id: 42, week: 9, ref: "約伯記 19:25", text: "我知道我的救贖主活着、末了必站立在地上．" },
+            { id: 43, week: 9, ref: "箴言 3:9-10", text: "你要以財物和一切初熟的土產尊榮耶和華、這樣、你的倉房必充滿有餘、你的酒榨有新酒盈溢。" },
+            { id: 44, week: 9, ref: "詩篇 42:1", text: "神阿、我的心切慕你、如鹿切慕溪水。" },
+            { id: 45, week: 9, ref: "箴言 15:1", text: "回答柔和、使怒消退．言語暴戾、觸動怒氣。" },
+            // W10
+            { id: 46, week: 10, ref: "申命記 8:18", text: "你要紀念耶和華你的神、因為得貨財的力量是他給你的。" },
+            { id: 47, week: 10, ref: "撒母耳記上 15:22", text: "聽命勝於獻祭、順從勝於公羊的脂油。" },
+            { id: 48, week: 10, ref: "詩篇 20:7", text: "有人靠車、有人靠馬、但我們要提到耶和華我們神的名。" },
+            { id: 49, week: 10, ref: "詩篇 100:4-5", text: "當稱謝進入他的門、當讚美進入他的院．當感謝他、稱頌他的名。因為耶和華本為善、他的慈愛、存到永遠、他的信實、直到萬代。" },
+            { id: 50, week: 10, ref: "箴言 16:18", text: "驕傲在敗壞以先、狂心在跌倒之前。" }
+        ];
+
+        // ================= 2. 狀態管理與專用 localStorage =================
+        const STORAGE_KEY = 'bible_rapid_recall_v1';
+        let progressData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+
+        let selectedWeek = 'all';       // 'all' 或 1..10
+        let studyMode = 'random';       // 'random' | 'weak' | 'sequential'
+        let currentVerse = null;
+        let isAnswered = false;
+        let sessionCount = 0;
+
+        // 熟練度等級定義:
+        // mastery: 0 (新題目), 1 (需加強/不熟), 2 (複習中), 3 (已熟練)
+        function getVerseRecord(id) {
+            return progressData[id] || {
+                mastery: 0,
+                correctCount: 0,
+                wrongCount: 0,
+                lastReviewed: null
+            };
+        }
+
+        function saveProgress() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(progressData));
+            updateTopStats();
+        }
+
+        // ================= 3. 初始化與 UI 建置 =================
+        window.onload = function () {
+            renderWeekPills();
+            updateTopStats();
+            loadNextQuestion();
+
+            // 支援電腦版空白鍵或 Enter 快速切換下一題
+            document.addEventListener('keydown', (e) => {
+                const modalOpen = !document.getElementById('verse-list-modal').classList.contains('hidden') ||
+                                  !document.getElementById('reset-modal').classList.contains('hidden');
+                if (modalOpen) return;
+
+                if (isAnswered && (e.code === 'Space' || e.key === 'Enter')) {
+                    e.preventDefault();
+                    loadNextQuestion();
+                }
+            });
+        };
+
+        function dismissTipBanner() {
+            document.getElementById('browser-tip-banner').classList.add('hidden');
+        }
+
+        function renderWeekPills() {
+            const container = document.getElementById('week-pills');
+            const options = [{ val: 'all', label: '全部 (W1–W10)' }];
+            for (let w = 1; w <= 10; w++) {
+                options.push({ val: w, label: `W${w}` });
+            }
+
+            container.innerHTML = options.map(opt => {
+                const active = selectedWeek === opt.val;
+                const cls = active
+                    ? "px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-indigo-600 text-white shadow-sm whitespace-nowrap transition"
+                    : "px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 whitespace-nowrap transition";
+                return `<button onclick="selectWeek(${typeof opt.val === 'string' ? `'${opt.val}'` : opt.val})" class="${cls}">${opt.label}</button>`;
+            }).join('');
+        }
+
+        function selectWeek(weekVal) {
+            selectedWeek = weekVal;
+            renderWeekPills();
+            currentVerse = null; // 重置當前指標，方便順序模式從該週第一題開始
+            loadNextQuestion();
+        }
+
+        function setStudyMode(mode) {
+            studyMode = mode;
+
+            // 更新 Tab 樣式
+            const modes = ['random', 'weak', 'sequential'];
+            modes.forEach(m => {
+                const btn = document.getElementById(m === 'sequential' ? 'mode-seq' : `mode-${m}`);
+                if (m === mode) {
+                    btn.className = "py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition bg-white text-indigo-700 shadow-sm";
+                } else {
+                    btn.className = "py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900";
+                }
+            });
+
+            loadNextQuestion();
+        }
+
+        function updateTopStats() {
+            let mastered = 0;
+            let weak = 0;
+            VERSES.forEach(v => {
+                const rec = getVerseRecord(v.id);
+                if (rec.mastery >= 3) mastered++;
+                if (rec.mastery === 1) weak++;
+            });
+
+            document.getElementById('stat-mastered').innerText = `${mastered} / 50`;
+            document.getElementById('stat-weak').innerText = `${weak} 句`;
+            document.getElementById('stat-session').innerText = `${sessionCount} 題`;
+        }
+
+        // ================= 4. 智慧出題引擎 =================
+        function getFilteredVerses() {
+            if (selectedWeek === 'all') return [...VERSES];
+            return VERSES.filter(v => v.week === selectedWeek);
+        }
+
+        function loadNextQuestion(forceId = null) {
+            if (forceId !== null) {
+                currentVerse = VERSES.find(v => v.id === forceId);
+                renderFlashcard();
+                return;
+            }
+
+            let scopePool = getFilteredVerses();
+
+            if (studyMode === 'sequential') {
+                if (!currentVerse) {
+                    currentVerse = scopePool[0];
+                } else {
+                    const idx = scopePool.findIndex(v => v.id === currentVerse.id);
+                    const nextIdx = (idx + 1) % scopePool.length;
+                    currentVerse = scopePool[nextIdx];
+                }
+                renderFlashcard();
+                return;
+            }
+
+            if (studyMode === 'weak') {
+                // 優先挑選標記為「需加強 (mastery === 1)」或「尚未熟練 (mastery < 3)」的題目
+                let weakPool = scopePool.filter(v => getVerseRecord(v.id).mastery === 1);
+                if (weakPool.length === 0) {
+                    weakPool = scopePool.filter(v => getVerseRecord(v.id).mastery < 3);
+                }
+                if (weakPool.length === 0) {
+                    showToast("🎉 太棒了！此範圍內的經文已全部背熟，已為您隨機複習！");
+                    weakPool = scopePool;
+                }
+                scopePool = weakPool;
+            }
+
+            // 避免連續抽到同一題（當題庫大於 1 題時）
+            if (scopePool.length > 1 && currentVerse) {
+                scopePool = scopePool.filter(v => v.id !== currentVerse.id);
+            }
+
+            // 間隔記憶加權抽題：不熟的題目權重高，已背熟的題目權重低
+            const weightedList = [];
+            scopePool.forEach(v => {
+                const rec = getVerseRecord(v.id);
+                let weight = 2; // 預設新題目權重
+                if (rec.mastery === 1) weight = 6;      // 按過「不會」的題目出現頻率最高
+                else if (rec.mastery === 2) weight = 3; // 複習中
+                else if (rec.mastery >= 3) weight = 1;  // 已熟練偶爾抽考防遺忘
+
+                for (let i = 0; i < weight; i++) {
+                    weightedList.push(v);
+                }
+            });
+
+            currentVerse = weightedList[Math.floor(Math.random() * weightedList.length)];
+            renderFlashcard();
+        }
+
+        function renderFlashcard() {
+            isAnswered = false;
+            const rec = getVerseRecord(currentVerse.id);
+
+            document.getElementById('card-week').innerText = `W${currentVerse.week}`;
+            document.getElementById('card-number').innerText = `#${String(currentVerse.id).padStart(2, '0')}`;
+            document.getElementById('card-reference').innerText = currentVerse.ref;
+            document.getElementById('card-verse-text').innerText = currentVerse.text;
+
+            // 更新右上角熟練狀態標籤
+            const badge = document.getElementById('card-status-badge');
+            if (rec.mastery >= 3) {
+                badge.className = "px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800";
+                badge.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i>已熟練`;
+            } else if (rec.mastery === 1) {
+                badge.className = "px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700";
+                badge.innerHTML = `<i class="fa-solid fa-fire mr-1"></i>需加強 (不熟 ${rec.wrongCount} 次)`;
+            } else if (rec.mastery === 2) {
+                badge.className = "px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800";
+                badge.innerHTML = `<i class="fa-solid fa-seedling mr-1"></i>複習中`;
+            } else {
+                badge.className = "px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500";
+                badge.innerText = "新題目";
+            }
+
+            // 重置卡片顯示狀態：隱藏經文、顯示偷看按鈕、顯示「不會/我會」雙按鈕
+            document.getElementById('peek-container').classList.remove('hidden');
+            document.getElementById('verse-reveal-box').classList.add('hidden');
+            document.getElementById('record-feedback-banner').classList.add('hidden');
+
+            document.getElementById('eval-buttons').classList.remove('hidden');
+            document.getElementById('next-button-container').classList.add('hidden');
+        }
+
+        // 作答前先偷看經文
+        function peekVerse() {
+            document.getElementById('peek-container').classList.add('hidden');
+            document.getElementById('verse-reveal-box').classList.remove('hidden');
+        }
+
+        // ================= 5. 點擊「不會」或「我會」紀錄與翻開經文 =================
+        function recordResponse(isKnown) {
+            if (isAnswered) return;
+            isAnswered = true;
+            sessionCount += 1;
+
+            const rec = getVerseRecord(currentVerse.id);
+            rec.lastReviewed = new Date().toISOString();
+
+            const feedbackBanner = document.getElementById('record-feedback-banner');
+            feedbackBanner.classList.remove('hidden');
+
+            if (isKnown) {
+                rec.correctCount += 1;
+                // 若原本是新題目(0)或需加強(1)，升為複習中(2)；若已是複習中(2)，升為已熟練(3)
+                if (rec.mastery < 2) {
+                    rec.mastery = 2;
+                    feedbackBanner.className = "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center space-x-2 bg-emerald-100 text-emerald-900";
+                    feedbackBanner.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600"></i><span>已記錄答對！再答對一次即可升級為「已熟練」，請核對下方經文：</span>`;
+                } else {
+                    rec.mastery = 3;
+                    feedbackBanner.className = "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center space-x-2 bg-emerald-100 text-emerald-900";
+                    feedbackBanner.innerHTML = `<i class="fa-solid fa-award text-emerald-600"></i><span>太棒了！已標記為「已熟練」，請確認經文內容：</span>`;
+                }
+            } else {
+                rec.wrongCount += 1;
+                rec.mastery = 1; // 標記為需加強，並大幅提高後續抽考權重
+                feedbackBanner.className = "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center space-x-2 bg-rose-100 text-rose-900";
+                feedbackBanner.innerHTML = `<i class="fa-solid fa-bookmark text-rose-600"></i><span>已標記為「需加強」，稍後會提高出現頻率！請對照經文：</span>`;
+            }
+
+            progressData[currentVerse.id] = rec;
+            saveProgress();
+
+            // 更新卡片右上角徽章
+            const badge = document.getElementById('card-status-badge');
+            if (rec.mastery >= 3) {
+                badge.className = "px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800";
+                badge.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i>已熟練`;
+            } else if (rec.mastery === 2) {
+                badge.className = "px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800";
+                badge.innerHTML = `<i class="fa-solid fa-seedling mr-1"></i>複習中`;
+            } else {
+                badge.className = "px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700";
+                badge.innerHTML = `<i class="fa-solid fa-fire mr-1"></i>需加強 (不熟 ${rec.wrongCount} 次)`;
+            }
+
+            // 顯示完整經文，並切換底部按鈕為「下一題」
+            document.getElementById('peek-container').classList.add('hidden');
+            document.getElementById('verse-reveal-box').classList.remove('hidden');
+            document.getElementById('eval-buttons').classList.add('hidden');
+            document.getElementById('next-button-container').classList.remove('hidden');
+        }
+
+        // ================= 6. 全部經文表 Modal =================
+        let currentListFilter = 'all';
+
+        function openVerseListModal() {
+            renderVerseList(currentListFilter);
+            document.getElementById('verse-list-modal').classList.remove('hidden');
+        }
+
+        function closeVerseListModal() {
+            document.getElementById('verse-list-modal').classList.add('hidden');
+        }
+
+        function renderVerseList(filterType) {
+            currentListFilter = filterType;
+
+            // 更新篩選按鈕樣式
+            ['all', 'weak', 'mastered'].forEach(t => {
+                const btn = document.getElementById(`list-filter-${t}`);
+                btn.className = (t === filterType)
+                    ? "px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-white"
+                    : "px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200";
+            });
+
+            const container = document.getElementById('verse-list-body');
+            let list = [...VERSES];
+
+            if (filterType === 'weak') {
+                list = list.filter(v => getVerseRecord(v.id).mastery === 1);
+            } else if (filterType === 'mastered') {
+                list = list.filter(v => getVerseRecord(v.id).mastery >= 3);
+            }
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="text-center py-10 text-sm text-slate-400">目前沒有符合此分類的經文</div>`;
+                return;
+            }
+
+            container.innerHTML = list.map(v => {
+                const rec = getVerseRecord(v.id);
+                let badgeHtml = `<span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-500">未練習</span>`;
+                if (rec.mastery >= 3) {
+                    badgeHtml = `<span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-800">已熟練</span>`;
+                } else if (rec.mastery === 1) {
+                    badgeHtml = `<span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-100 text-rose-700">需加強</span>`;
+                } else if (rec.mastery === 2) {
+                    badgeHtml = `<span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-100 text-amber-800">複習中</span>`;
+                }
+
+                return `
+                    <div class="p-3.5 rounded-2xl border border-slate-200 hover:border-indigo-300 bg-white transition flex items-start justify-between gap-3">
+                        <div class="cursor-pointer flex-grow min-w-0" onclick="jumpToVerse(${v.id})">
+                            <div class="flex items-center space-x-2 mb-1">
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-black bg-indigo-950 text-white">W${v.week}</span>
+                                <span class="font-extrabold text-sm text-slate-900">${v.ref}</span>
+                            </div>
+                            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${v.text}</p>
+                        </div>
+                        <button onclick="cycleVerseStatus(${v.id})" title="點擊手動切換狀態" class="shrink-0 mt-0.5 active:scale-95 transition">
+                            ${badgeHtml}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function jumpToVerse(id) {
+            closeVerseListModal();
+            loadNextQuestion(id);
+        }
+
+        // 在總表中手動切換狀態：未練習/複習中 -> 已熟練 -> 需加強
+        function cycleVerseStatus(id) {
+            const rec = getVerseRecord(id);
+            if (rec.mastery >= 3) {
+                rec.mastery = 1;
+            } else {
+                rec.mastery = 3;
+            }
+            progressData[id] = rec;
+            saveProgress();
+            renderVerseList(currentListFilter);
+        }
+
+        // ================= 7. 重置確認視窗 =================
+        function openResetModal() {
+            document.getElementById('reset-modal').classList.remove('hidden');
+        }
+
+        function closeResetModal() {
+            document.getElementById('reset-modal').classList.add('hidden');
+        }
+
+        function confirmReset() {
+            progressData = {};
+            sessionCount = 0;
+            saveProgress();
+            closeResetModal();
+            renderFlashcard();
+            showToast("已清空所有默背紀錄，重新出發！");
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-text').innerText = message;
+            toast.classList.remove('-translate-y-6', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('-translate-y-6', 'opacity-0');
+            }, 2600);
+        }
+    </script>
+</body>
+</html>
